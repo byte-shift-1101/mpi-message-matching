@@ -46,7 +46,7 @@ void destroy_simulation(Rank** ranks, int num_ranks) {
     free(ranks);
 }
 
-void mpi_post_receive(Rank* rank, int source, int tag) {
+void mpi_post_receive(Rank* rank, int source, int tag, int timestamp) {
     total_receives++;
     printf("[Rank %d] Posts receive for Source: %d, Tag: %d\n", rank->rank_id, source, tag);
 
@@ -79,10 +79,11 @@ void mpi_post_receive(Rank* rank, int source, int tag) {
     new_recv->source = source;
     new_recv->tag = tag;
     new_recv->next = rank->prq_head; // Add to head of the list
+    new_recv->timestamp = timestamp;
     rank->prq_head = new_recv;
 }
 
-void mpi_message_arrive(Rank* dest_rank, int source, int tag) {
+void mpi_message_arrive(Rank* dest_rank, int source, int tag, int timestamp) {
     total_arrivals++;
     printf("[Rank %d] Message arrives from Source: %d, Tag: %d\n", dest_rank->rank_id, source, tag);
 
@@ -115,6 +116,7 @@ void mpi_message_arrive(Rank* dest_rank, int source, int tag) {
     new_msg->source = source;
     new_msg->tag = tag;
     new_msg->next = dest_rank->umq_head; // Add to head of the list
+    new_msg->timestamp = timestamp;
     dest_rank->umq_head = new_msg;
 }
 

@@ -8,6 +8,7 @@
 typedef struct Message {
     int source;
     int tag;
+    int timestamp; 
     struct Message* next;
 } Message;
 
@@ -15,6 +16,7 @@ typedef struct Message {
 typedef struct Receive {
     int source;
     int tag;
+    int timestamp;
     struct Receive* next;
 } Receive;
 
@@ -24,6 +26,7 @@ typedef struct {
     Message* umq_head; // Head of the Unexpected Message Queue
     Receive* prq_head; // Head of the Posted Receive Queue
 } Rank;
+
 
 // --- Function Prototypes ---
 
@@ -48,7 +51,7 @@ void destroy_simulation(Rank** ranks, int num_ranks);
  * @param source The expected source rank of the message.
  * @param tag The expected tag of the message.
  */
-void mpi_post_receive(Rank* rank, int source, int tag);
+void mpi_post_receive(Rank* rank, int source, int tag, int timestamp);
 
 /**
  * @brief Simulates a message arriving at a destination rank.
@@ -57,7 +60,7 @@ void mpi_post_receive(Rank* rank, int source, int tag);
  * @param source The source rank of the message.
  * @param tag The tag of the message.
  */
-void mpi_message_arrive(Rank* dest_rank, int source, int tag);
+void mpi_message_arrive(Rank* dest_rank, int source, int tag, int timestamp);
 
 /**
  * @brief A utility function to print the current state of a rank's queues.

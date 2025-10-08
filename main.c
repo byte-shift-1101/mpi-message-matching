@@ -107,9 +107,9 @@ int main() {
         if (e.target_rank >= NUM_RANKS) continue;
         
         if (e.type == EVENT_ARRIVAL) {
-            mpi_message_arrive(ranks[e.target_rank], e.source_rank, e.tag);
+            mpi_message_arrive(ranks[e.target_rank], e.source_rank, e.tag, e.timestamp);
         } else { // EVENT_RECEIVE
-            mpi_post_receive(ranks[e.target_rank], e.source_rank, e.tag);
+            mpi_post_receive(ranks[e.target_rank], e.source_rank, e.tag, e.timestamp);
         }
     }
     printf("\n=== Simulation Processing Complete ===\n");
