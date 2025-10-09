@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// Global statistics counters
 int total_matches = 0;
 int total_arrivals = 0;
 int total_receives = 0;
@@ -46,19 +47,18 @@ void destroy_simulation(Rank** ranks, int num_ranks) {
     free(ranks);
 }
 
-void mpi_post_receive(Rank* rank, int source, int tag, int timestamp) {
+void mpi_post_receive(Rank* rank, int source, int tag, double timestamp) {
     total_receives++;
-    printf("[Rank %d] Posts receive for Source: %d, Tag: %d\n", rank->rank_id, source, tag);
+    // printf("[Rank %d] Posts receive for Source: %d, Tag: %d\n", rank->rank_id, source, tag);
 
     Message* current = rank->umq_head;
     Message* prev = NULL;
 
-    // Search the UMQ for a matching message 
+    // Search the UMQ for a matching message
     while (current != NULL) {
-        // Note: Wildcard (MPI_ANY_SOURCE, MPI_ANY_TAG) logic would go here.
         if (current->source == source && current->tag == tag) {
             total_matches++;
-            printf("  -> Match found in UMQ. Message from Rank %d with Tag %d is consumed.\n", source, tag);
+            // printf("  -> Match found in UMQ. Message from Rank %d with Tag %d is consumed.\n", source, tag);
             
             // Unlink the node
             if (prev == NULL) {
@@ -73,29 +73,42 @@ void mpi_post_receive(Rank* rank, int source, int tag, int timestamp) {
         current = current->next;
     }
 
-    // No match found, add the receive request to the PRQ 
-    printf("  -> No match in UMQ. Adding request to PRQ.\n");
+    // No match found, add the receive request to the PRQ
+    // printf("  -> No match in UMQ. Adding request to PRQ.\n");
     Receive* new_recv = (Receive*)malloc(sizeof(Receive));
+    if (!new_recv) {
+        perror("Failed to allocate memory for new receive request");
+        exit(EXIT_FAILURE);
+    }
     new_recv->source = source;
     new_recv->tag = tag;
-    new_recv->next = rank->prq_head; // Add to head of the list
     new_recv->timestamp = timestamp;
-    rank->prq_head = new_recv;
+    new_recv->next = NULL; // CRITICAL FIX: Initialize next pointer
+
+    // Append to the end of the PRQ list to maintain order
+    if (rank->prq_head == NULL) {
+        rank->prq_head = new_recv;
+    } else {
+        Receive* last = rank->prq_head;
+        while (last->next != NULL) {
+            last = last->next;
+        }
+        last->next = new_recv;
+    }
 }
 
-void mpi_message_arrive(Rank* dest_rank, int source, int tag, int timestamp) {
+void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) {
     total_arrivals++;
-    printf("[Rank %d] Message arrives from Source: %d, Tag: %d\n", dest_rank->rank_id, source, tag);
+    // printf("[Rank %d] Message arrives from Source: %d, Tag: %d\n", dest_rank->rank_id, source, tag);
 
     Receive* current = dest_rank->prq_head;
     Receive* prev = NULL;
 
-    // Search the PRQ for a matching receive request 
+    // Search the PRQ for a matching receive request
     while (current != NULL) {
-        // Note: Wildcard (MPI_ANY_SOURCE, MPI_ANY_TAG) logic would go here.
         if (current->source == source && current->tag == tag) {
             total_matches++;
-            printf("  -> Match found in PRQ. Message is consumed.\n");
+            // printf("  -> Match found in PRQ. Message is consumed.\n");
 
             // Unlink the node
             if (prev == NULL) {
@@ -110,14 +123,28 @@ void mpi_message_arrive(Rank* dest_rank, int source, int tag, int timestamp) {
         current = current->next;
     }
 
-    // No match found, add the message to the UMQ 
-    printf("  -> No match in PRQ. Adding message to UMQ.\n");
+    // No match found, add the message to the UMQ
+    // printf("  -> No match in PRQ. Adding message to UMQ.\n");
     Message* new_msg = (Message*)malloc(sizeof(Message));
+     if (!new_msg) {
+        perror("Failed to allocate memory for new message");
+        exit(EXIT_FAILURE);
+    }
     new_msg->source = source;
     new_msg->tag = tag;
-    new_msg->next = dest_rank->umq_head; // Add to head of the list
     new_msg->timestamp = timestamp;
-    dest_rank->umq_head = new_msg;
+    new_msg->next = NULL; // CRITICAL FIX: Initialize next pointer
+
+    // Append to the end of the UMQ list to maintain order
+    if (dest_rank->umq_head == NULL) {
+        dest_rank->umq_head = new_msg;
+    } else {
+        Message* last = dest_rank->umq_head;
+        while (last->next != NULL) {
+            last = last->next;
+        }
+        last->next = new_msg;
+    }
 }
 
 void print_rank_status(Rank* rank) {
@@ -125,7 +152,7 @@ void print_rank_status(Rank* rank) {
     
     // Print PRQ
     Receive* r = rank->prq_head;
-    printf("  PRQ: ");
+    printf("  PRQ (%p): ", (void*)r);
     while (r != NULL) {
         printf("[S:%d, T:%d] -> ", r->source, r->tag);
         r = r->next;
@@ -134,23 +161,26 @@ void print_rank_status(Rank* rank) {
 
     // Print UMQ
     Message* m = rank->umq_head;
-    printf("  UMQ: ");
+    printf("  UMQ (%p): ", (void*)m);
     while (m != NULL) {
         printf("[S:%d, T:%d] -> ", m->source, m->tag);
         m = m->next;
     }
-    printf("NULL\n------------------------\n\n");
-    // Final statistics
-    printf("======================================\n");
-    printf("         Simulation Complete\n");
+    printf("NULL\n------------------------\n");
+}
+
+void print_final_stats() {
+    printf("\n======================================\n");
+    printf("      Overall Simulation Statistics\n");
     printf("======================================\n");
     printf("Total Message Arrivals: %d\n", total_arrivals);
     printf("Total Receive Posts:    %d\n", total_receives);
     printf("Total Matches Made:     %d\n", total_matches);
     
-    float matching_rate = (total_arrivals > 0) ? ((float)total_matches / total_arrivals) * 100 : 0;
-    printf("Message Matching Rate:  %.2f%%\n", matching_rate);
+    // Base completion rate on the number of potential operations (the larger of arrivals or receives)
+    int total_ops = total_arrivals > total_receives ? total_arrivals : total_receives;
+    float completion_rate = (total_ops > 0) ? ((float)total_matches / total_ops) * 100 : 0;
 
-    // You would free any remaining nodes in the queues here
-
+    printf("Matching Completion Rate: %.2f%%\n", completion_rate);
+    printf("======================================\n");
 }
