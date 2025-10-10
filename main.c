@@ -1,6 +1,7 @@
 #include "mpi_core.h"
 #include <string.h>
 #include <stdbool.h> // For bool type
+#include <time.h>    // For clock()
 
 #define MAX_EVENTS 8000
 #define NUM_RANKS 64    // Increased to handle a wider range of ranks from traces
@@ -19,6 +20,11 @@ typedef struct {
     int target_rank; // This will now be read from the file
     int tag;
 } Event;
+
+// Add these global counters at the top after the includes
+int total_messages = 0;
+int matched_messages = 0;
+double total_matching_time = 0.0;
 
 /**
  * @brief Comparison function for qsort to sort events by timestamp.
@@ -70,6 +76,7 @@ int read_events_from_file(const char* filename, EventType type, Event events[], 
 
 
 int main() {
+    clock_t simulation_start = clock();
     printf("=== Initializing MPI Simulation with File I/O ===\n");
     
     Event all_events[MAX_EVENTS];
@@ -106,22 +113,38 @@ int main() {
     for (int i = 0; i < event_count; i++) {
         Event e = all_events[i];
         
-        // Ensure the target rank is within our simulation bounds
         if (e.target_rank >= NUM_RANKS || e.target_rank < 0) {
             fprintf(stderr, "Warning: Skipping event with out-of-bounds target rank %d.\n", e.target_rank);
             continue;
         }
 
-        // Mark this rank as active so we can print its status
         active_ranks[e.target_rank] = true;
         
+        clock_t match_start = clock();
+        
         if (e.type == EVENT_ARRIVAL) {
-            mpi_message_arrive(ranks[e.target_rank], e.source_rank, e.tag, e.timestamp);
-        } else { // EVENT_RECEIVE
+            total_messages++;
+            bool matched = mpi_message_arrive(ranks[e.target_rank], e.source_rank, e.tag, e.timestamp);
+            if (matched) {
+                matched_messages++;
+                total_matching_time += ((double)(clock() - match_start)) / CLOCKS_PER_SEC;
+            }
+        } else {
             mpi_post_receive(ranks[e.target_rank], e.source_rank, e.tag, e.timestamp);
         }
     }
+
+    double simulation_time = ((double)(clock() - simulation_start)) / CLOCKS_PER_SEC;
     printf("\n=== Simulation Processing Complete ===\n");
+
+    // Print matching statistics
+    printf("\n--- Message Matching Statistics ---\n");
+    printf("Total Messages Processed: %d\n", total_messages);
+    printf("Successfully Matched Messages: %d\n", matched_messages);
+    printf("Matching Rate: %.2f%%\n", (float)matched_messages/total_messages * 100);
+    printf("Average Matching Time: %.6f seconds\n", total_matching_time/matched_messages);
+    printf("Total Simulation Time: %.3f seconds\n", simulation_time);
+    printf("Messages Processed per Second: %.2f\n", total_messages/simulation_time);
 
     // 5. Display final state of all active ranks
     printf("\n--- Final Status of All Active Ranks ---\n");

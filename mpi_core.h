@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 // A node in the Unexpected Message Queue (UMQ)
 typedef struct Message {
@@ -62,7 +63,7 @@ void mpi_post_receive(Rank* rank, int source, int tag, double timestamp);
  * @param tag The tag of the message.
  * @param timestamp The simulation time of the event.
  */
-void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp);
+bool mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp);
 
 /**
  * @brief A utility function to print the current state of a rank's queues.

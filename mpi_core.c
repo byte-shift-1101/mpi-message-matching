@@ -97,7 +97,7 @@ void mpi_post_receive(Rank* rank, int source, int tag, double timestamp) {
     }
 }
 
-void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) {
+bool mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) {
     total_arrivals++;
     // printf("[Rank %d] Message arrives from Source: %d, Tag: %d\n", dest_rank->rank_id, source, tag);
 
@@ -117,7 +117,7 @@ void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) 
                 prev->next = current->next;
             }
             free(current);
-            return;
+            return true;  // Message was matched
         }
         prev = current;
         current = current->next;
@@ -126,7 +126,7 @@ void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) 
     // No match found, add the message to the UMQ
     // printf("  -> No match in PRQ. Adding message to UMQ.\n");
     Message* new_msg = (Message*)malloc(sizeof(Message));
-     if (!new_msg) {
+    if (!new_msg) {
         perror("Failed to allocate memory for new message");
         exit(EXIT_FAILURE);
     }
@@ -145,6 +145,8 @@ void mpi_message_arrive(Rank* dest_rank, int source, int tag, double timestamp) 
         }
         last->next = new_msg;
     }
+    
+    return false;  // Message was not matched
 }
 
 void print_rank_status(Rank* rank) {
