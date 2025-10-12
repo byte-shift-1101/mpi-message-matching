@@ -1,0 +1,117 @@
+#include "../include/components.h"
+
+// For posted receives
+R_Node* create_R_Node(Receive *receive) {
+    R_Node *new_node = (R_Node*) malloc(sizeof(R_Node));
+    if (new_node == NULL) {
+        fprintf(stderr, "Memory allocation failed for R_Node\n");
+        exit(EXIT_FAILURE);
+    }
+
+    new_node -> receive = receive;
+    new_node -> next = NULL;
+    return new_node;
+}
+
+void R_LL_insert(R_LinkedList *linkedList, Receive *receive) {
+    if (linkedList == NULL || receive == NULL) return;
+
+    R_Node *new_node = create_R_Node(receive);
+    if (linkedList -> head == NULL) linkedList -> tail = linkedList -> head = new_node;
+    else linkedList -> tail = linkedList -> tail -> next = new_node;
+}
+
+Receive* R_LL_find(R_LinkedList *linkedList, int source, int tag) {
+    if (linkedList == NULL || linkedList -> head == NULL) return NULL;
+    
+    R_Node *curr_node = linkedList -> head;
+    while (curr_node != NULL) {
+        if (curr_node -> receive -> source == source && curr_node -> receive -> tag == tag) return curr_node -> receive;
+        curr_node = curr_node -> next;
+    }
+    return NULL;
+}
+
+void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
+    if (linkedList == NULL || linkedList -> head == NULL) return;
+
+    bool found = false;
+    R_Node *curr_node = linkedList -> head, *prev_node = NULL;
+    while (curr_node != NULL) {
+        if (curr_node -> receive == receive) {
+            found = true;
+            break;
+        }
+        prev_node = curr_node;
+        curr_node = curr_node -> next;
+    }
+    
+    if (found) {
+        if (prev_node != NULL) prev_node -> next = curr_node -> next;
+        else linkedList -> head = curr_node -> next;
+
+        if (linkedList -> head == NULL) linkedList -> tail = NULL;
+        free(curr_node);
+    } else {
+        fprintf(stderr, "Couldn't find provided receive in the list\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+// For unexpected messages
+M_Node* create_M_Node(Message *message) {
+    M_Node *new_node = (M_Node*) malloc(sizeof(M_Node));
+    if (new_node == NULL) {
+        fprintf(stderr, "Memory allocation failed for M_Node\n");
+        exit(EXIT_FAILURE);
+    }
+
+    new_node -> message = message;
+    new_node -> next = NULL;
+    return new_node;
+}
+
+void M_LL_insert(M_LinkedList *linkedList, Message *message) {
+    if (linkedList == NULL || message == NULL) return;
+
+    M_Node *new_node = create_M_Node(message);
+    if (linkedList -> head == NULL) linkedList -> tail = linkedList -> head = new_node;
+    else linkedList -> tail = linkedList -> tail -> next = new_node;
+}
+
+Message* M_LL_find(M_LinkedList *linkedList, int source, int tag) {
+    if (linkedList == NULL || linkedList -> head == NULL) return NULL;
+    
+    M_Node *curr_node = linkedList -> head;
+    while (curr_node != NULL) {
+        if (curr_node -> message -> source == source && curr_node -> message -> tag == tag) return curr_node -> message;
+        curr_node = curr_node -> next;
+    }
+    return NULL;
+}
+
+void M_LL_delete(M_LinkedList *linkedList, Message *message) {
+    if (linkedList == NULL || linkedList -> head == NULL) return;
+
+    bool found = false;
+    M_Node *curr_node = linkedList -> head, *prev_node = NULL;
+    while (curr_node != NULL) {
+        if (curr_node -> message == message) {
+            found = true;
+            break;
+        }
+        prev_node = curr_node;
+        curr_node = curr_node -> next;
+    }
+    
+    if (found) {
+        if (prev_node != NULL) prev_node -> next = curr_node -> next;
+        else linkedList -> head = curr_node -> next;
+
+        if (linkedList -> head == NULL) linkedList -> tail = NULL;
+        free(curr_node);
+    } else {
+        fprintf(stderr, "Couldn't find provided message in the list\n");
+        exit(EXIT_FAILURE);
+    }
+}   

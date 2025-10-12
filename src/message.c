@@ -1,0 +1,25 @@
+#include "../include/components.h"
+
+Message* create_message(int source, int destination, int tag, double timestamp) {
+    Message* message = (Message*) malloc(sizeof(Message));
+    if (message != NULL) {
+        fprintf(stderr, "Memory allocation failed for Message\n");
+        exit(EXIT_FAILURE);
+    }
+
+    message -> source = source;
+    message -> destination = destination;
+    message -> tag = tag;
+    message -> timestamp = timestamp;
+    return message;
+}
+
+void send_message(Process *process, Message *message) {
+    // Increment total messages sent
+    process->stats.totalMessages++;
+
+    // Here you would add the message to the appropriate data structure
+    // For simplicity, we will just print the message details
+    printf("Process %d sending message to %d with tag %d at time %.2f\n",
+           process->rank, message->destination, message->tag, message->timestamp);
+}
