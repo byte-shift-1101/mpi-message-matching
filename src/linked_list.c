@@ -74,6 +74,17 @@ void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
     }
 }
 
+void R_LL_display(R_LinkedList *linkedList) {
+    if (linkedList == NULL || linkedList -> head == NULL) return;
+
+    R_Node *currNode = linkedList -> head;
+    while (currNode != NULL) {
+        printf("R[%d, %d] ", currNode -> receive -> source, currNode -> receive -> tag);
+        currNode = currNode -> next;
+    }
+    printf("\n");
+}
+
 // For unexpected messages
 M_Node* create_M_Node(Message *message) {
     M_Node *new_node = (M_Node*) malloc(sizeof(M_Node));
@@ -146,4 +157,15 @@ void M_LL_delete(M_LinkedList *linkedList, Message *message) {
         fprintf(stderr, "Couldn't find provided message in the list\n");
         exit(EXIT_FAILURE);
     }
-}   
+}
+
+void M_LL_display(M_LinkedList *linkedList) {
+    if (linkedList == NULL || linkedList -> head == NULL) return;
+
+    M_Node *currNode = linkedList -> head;
+    while (currNode != NULL) {
+        printf("R[%d, %d] ", currNode -> message -> source, currNode -> message -> tag);
+        currNode = currNode -> next;
+    }
+    printf("\n");
+}

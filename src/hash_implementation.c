@@ -48,3 +48,9 @@ void R_HT_delete(R_HashTable *table, int source, int tag) {
     int listIndex = hashFunction(source, tag) % HASH_TABLE_SIZE;
     R_LL_delete(&table -> list[listIndex], requiredReceive);
 }
+
+void R_HT_display(R_HashTable *table) {
+    printf("\n-------\n");
+    for (int i = 0; i < HASH_TABLE_SIZE; i++) R_LL_display(&table -> list[i]);
+    printf("-------\n");
+}

@@ -36,6 +36,7 @@ typedef struct Receive {
 Receive* create_receive(int rank, int source, int tag, double timestamp);
 void init_receive(Receive *receive, int rank, int source, int tag, double timestamp);
 void post_receive(Process *process, Receive *receive);
+Receive* EarliestReceive(Receive *noW_receive, Receive *sourceW_receive, Receive *tagW_receive, Receive *bothW_receive, int *earliestIndex);
 void displayReceive(Receive *receive);
 
 // Linked list and their nodes for posted receives
@@ -54,6 +55,7 @@ void R_LL_init(R_LinkedList *linkedList);
 void R_LL_insert(R_LinkedList *linkedList, Receive *receive);
 Receive* R_LL_find(R_LinkedList *linkedList, int source, int tag);
 void R_LL_delete(R_LinkedList *linkedList, Receive *receive);
+void R_LL_display(R_LinkedList *linkedList);
 
 // Linked list and their nodes for unexpected messages
 typedef struct M_Node {
@@ -71,6 +73,7 @@ void M_LL_init(M_LinkedList *linkedList);
 void M_LL_insert(M_LinkedList *linkedList, Message *message);
 Message* M_LL_find(M_LinkedList *linkedList, int source, int tag);
 void M_LL_delete(M_LinkedList *linkedList, Message *message);
+void M_LL_display(M_LinkedList *linkedList);
 
 // Hash table containing posted receives
 typedef struct R_HashTable {
@@ -83,6 +86,7 @@ void R_HT_init(R_HashTable *table);
 void R_HT_insert(R_HashTable *table, Receive *receive);
 Receive* R_HT_find(R_HashTable *table, int source, int tag);
 void R_HT_delete(R_HashTable *table, int source, int tag);
+void R_HT_display(R_HashTable *table);
 
 typedef struct Stats {
     int totalMessages, messagesMatched;
@@ -97,5 +101,8 @@ typedef struct Process {
     Stats stats;
 } Process;
 
+Process* create_process(int rank);
+void init_process(Process *process, int rank);
+int GetProcessIndexFromRank(int rank, Process *processes, int processCount);
 
 #endif
