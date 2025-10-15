@@ -13,6 +13,22 @@ R_Node* create_R_Node(Receive *receive) {
     return new_node;
 }
 
+R_LinkedList* R_LL_create() {
+    R_LinkedList *linkedList = (R_LinkedList*) malloc(sizeof(R_LinkedList));
+    if (linkedList == NULL) {
+        fprintf(stderr, "Memory allocation failed for Receive Linked List\n");
+        exit(EXIT_FAILURE);
+    }
+    
+    R_LL_init(linkedList);
+    return linkedList;
+}
+
+void R_LL_init(R_LinkedList *linkedList) {
+    if (linkedList == NULL) return;
+    linkedList -> head = linkedList -> tail = NULL;
+}
+
 void R_LL_insert(R_LinkedList *linkedList, Receive *receive) {
     if (linkedList == NULL || receive == NULL) return;
 
@@ -69,6 +85,22 @@ M_Node* create_M_Node(Message *message) {
     new_node -> message = message;
     new_node -> next = NULL;
     return new_node;
+}
+
+M_LinkedList* M_LL_create() {
+    M_LinkedList *linkedList = (M_LinkedList*) malloc(sizeof(M_LinkedList));
+    if (linkedList == NULL) {
+        fprintf(stderr, "Memory allocation failed for Message Linked List\n");
+        exit(EXIT_FAILURE);
+    }
+    
+    M_LL_init(linkedList);
+    return linkedList;
+}
+
+void M_LL_init(M_LinkedList *linkedList) {
+    if (linkedList == NULL) return;
+    linkedList -> head = linkedList -> tail = NULL;
 }
 
 void M_LL_insert(M_LinkedList *linkedList, Message *message) {

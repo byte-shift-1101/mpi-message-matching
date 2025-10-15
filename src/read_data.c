@@ -3,8 +3,8 @@
 #define MAX_LINE_LENGTH 256
 #define INITIAL_READ_CAPACITY 64
 
-const char* incomingMessagesFile = "../data/send_data.csv";
-const char* postedReceivesFile = "../data/receive_data.csv";
+const char* incomingMessagesFile = "./data/send_data.csv";
+const char* postedReceivesFile = "./data/receive_data.csv";
 const char* messageFormat = "%d,%d,%d,%d,%lf";
 const char* receiveFormat = "%d,%d,%d,%lf";
 
@@ -18,6 +18,7 @@ Message* GetMessages(int *messageCount) {
     size_t capacity = INITIAL_READ_CAPACITY;
     Message *messages = (Message*) calloc(capacity, sizeof(Message));
     if (messages == NULL) {
+        printf("Memory allocation failed for messages array\n");
         fclose(file);
         return NULL;
     }
@@ -25,11 +26,13 @@ Message* GetMessages(int *messageCount) {
     char line[MAX_LINE_LENGTH];
     size_t count = 0;
     fgets(line, sizeof(line), file); // Column Names
+    printf("Avoided row of column names\n");
     
-    int source, destination, tag;
+    int source, destination, tag, _;
     double timestamp;
     while (fgets(line, sizeof(line), file)) {
         if (count >= capacity) {
+            printf("Increasing capacity for messages array\n");
             capacity *= 2;
             Message* temp = (Message*) realloc(messages, sizeof(Message) * capacity);
             if (temp == NULL) {
@@ -40,8 +43,8 @@ Message* GetMessages(int *messageCount) {
             messages = temp;
         }
 
-        if (sscanf(line, messageFormat, &source, &tag, NULL, &destination, &timestamp) == 5) {
-            messages[count] = *create_message(source, destination, tag, timestamp);
+        if (sscanf(line, messageFormat, &source, &tag, &_, &destination, &timestamp) == 5) {
+            init_message(&messages[count], source, destination, tag, timestamp);
             count++;
         }
     }
@@ -83,8 +86,8 @@ Receive* GetReceives(int *receiveCount) {
             receives = temp;
         }
 
-        if (sscanf(line, receiveFormat, &rank, &source, &tag, &timestamp) == 4) {
-            receives[count] = *create_receive(rank, source, tag, timestamp);
+        if (sscanf(line, receiveFormat, &rank, &tag, &source, &timestamp) == 4) {
+            init_receive(&receives[count], rank, source, tag, timestamp);
             count++;
         }
     }

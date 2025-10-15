@@ -7,13 +7,19 @@ Receive* create_receive(int rank, int source, int tag, double timestamp) {
         return NULL;
     }
 
+    init_receive(receive, rank, source, tag, timestamp);
+    return receive;
+}
+
+void init_receive(Receive *receive, int rank, int source, int tag, double timestamp) {
+    if (receive == NULL) return;
+
     receive -> rank = rank;
     receive -> source = source;
     receive -> tag = tag;
     receive -> timestamp = timestamp;
     receive -> sequenceID = 0;
     memset(receive -> booking, false, sizeof(receive -> booking));
-    return receive;
 }
 
 void post_receive(Process *process, Receive *receive) {
@@ -34,4 +40,14 @@ void post_receive(Process *process, Receive *receive) {
     } else {
         
     }
+}
+
+void displayReceive(Receive *receive) {
+    if (receive == NULL) return;
+    printf("Receive(%d): [%d, %d] @ %f\n",
+        receive -> rank,
+        receive -> source,
+        receive -> tag,
+        receive -> timestamp
+    );
 }

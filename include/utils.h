@@ -9,7 +9,4 @@
 #define HASH_TABLE_SIZE 1024
 #define THREAD_COUNT 4
 
-Message* GetMessages(int *messageCount);
-Receive* GetReceives(int *receiveCount);
-
 #endif
