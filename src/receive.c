@@ -69,10 +69,9 @@ void post_receive(Process *process, Receive *receive) {
         receive -> tag
     );
     if (earlierMessage != NULL) {
-        printf("\nMatched message [%d, %d] @ %.3f with receive by %d @ %.3f\n", receive -> source, receive -> tag, earlierMessage -> timestamp, receive -> rank, receive -> timestamp);
+        printf("Matched message [%d, %d] @ %.3f with receive by %d @ %.3f\n", receive -> source, receive -> tag, earlierMessage -> timestamp, receive -> rank, receive -> timestamp);
         M_LL_delete(&process -> unexpectedMessages, earlierMessage);
         M_LL_display(&process -> unexpectedMessages);
-        printf("\n");
         return;
     }
 

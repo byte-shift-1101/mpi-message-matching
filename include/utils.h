@@ -7,6 +7,8 @@
 #include <string.h>
 #include <stdarg.h>
 #include <time.h>
+#include <pthread.h>
+#include <semaphore.h>
 
 #define HASH_TABLE_SIZE 1024
 #define THREAD_COUNT 4

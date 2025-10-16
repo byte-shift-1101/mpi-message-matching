@@ -1,4 +1,5 @@
 #include "../include/components.h"
+#include "../include/thread_pool.h"
 
 Message* create_message(int source, int destination, int tag, double timestamp) {
     Message* message = (Message*) malloc(sizeof(Message));
