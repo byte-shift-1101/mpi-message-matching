@@ -3,7 +3,7 @@
 
 Message* create_message(int source, int destination, int tag, double timestamp) {
     Message* message = (Message*) malloc(sizeof(Message));
-    if (message != NULL) {
+    if (message == NULL) {
         fprintf(stderr, "Memory allocation failed for Message\n");
         exit(EXIT_FAILURE);
     }
@@ -21,53 +21,112 @@ void init_message(Message *message, int source, int destination, int tag, double
     message -> timestamp = timestamp;
 }
 
-void send_message(Process *process, Message *message) {
-    printf("Message -> %d: [%d, %d] @ %.3f\n",
-        process -> rank,
-        message -> source,
-        message -> tag,
-        message -> timestamp
-    );
+void send_message(Process *process, Message *message, ThreadArgs *args) {
+    if (!process || !message || !args) return;
+    
+    ThreadPool *pool = args->pool;
+    int threadIndex = args->threadIndex;
 
-    Receive *noW_receive = R_HT_find(&process -> noWildcardTable, message -> source, message -> tag);
-    Receive *tagW_receive = R_HT_find(&process -> tagWildcardTable, message -> source, message -> tag);
-    Receive *sourceW_receive = R_HT_find(&process -> sourceWildcardTable, message -> source, message -> tag);
-    Receive *bothW_receive = R_LL_find(&process -> bothWildcardList, message -> source, message -> tag);
+    // pthread_mutex_lock(&pool -> mutex);
+    R_Node *noW_receive = R_HT_find(&process->noWildcardTable, message->source, message->tag);
+    R_Node *tagW_receive = R_HT_find(&process->tagWildcardTable, message->source, WILDCARD);
+    R_Node *sourceW_receive = R_HT_find(&process->sourceWildcardTable, WILDCARD, message->tag);
+    R_Node *bothW_receive = R_LL_find(&process -> bothWildcardList, message -> source, message -> tag);
+    // pthread_mutex_unlock(&pool -> mutex);
 
     int selectedIndex = -1;
-    Receive *earliestReceive = EarliestReceive(noW_receive, tagW_receive, sourceW_receive, bothW_receive, &selectedIndex);
-
-    if (selectedIndex > -1) printf("\nMatched message [%d, %d] @ %.3f with receive from %d @ %.3f", earliestReceive -> source, earliestReceive -> tag, message -> timestamp, earliestReceive -> rank, earliestReceive -> timestamp);
-    switch (selectedIndex) {
-    case -1:
+    R_Node *earliestReceive = EarliestReceive(noW_receive, sourceW_receive, tagW_receive, bothW_receive, &selectedIndex);
+    if (selectedIndex == -1) {
+        pthread_mutex_lock(&pool -> mutex);
         M_LL_insert(&process -> unexpectedMessages, message);
-        break;
-    case 0:
-        R_HT_delete(&process -> noWildcardTable, earliestReceive -> source, earliestReceive -> tag);
-        R_HT_display(&process -> noWildcardTable);
-        break;
-    case 1:
-        R_HT_delete(&process -> tagWildcardTable, earliestReceive -> source, earliestReceive -> tag);
-        R_HT_display(&process -> tagWildcardTable);
-        break;
-    case 2:
-        R_HT_delete(&process -> sourceWildcardTable, earliestReceive -> source, earliestReceive -> tag);
-        R_HT_display(&process -> sourceWildcardTable);
-        break;
-    case 3:
-        R_LL_delete(&process -> bothWildcardList, earliestReceive);
-        R_LL_display(&process -> bothWildcardList);
-        break;
+        pool -> bookingsLeft--;
+        pool -> matched[threadIndex] = true;
+        if (pool -> bookingsLeft == 0) {
+            pthread_cond_broadcast(&pool -> allBooked);
+        }
+        pthread_mutex_unlock(&pool -> mutex);
+        return;
     }
-    if (selectedIndex > - 1) printf("\n");
+
+    Receive *receive = earliestReceive -> receive;
+    pthread_mutex_lock(&pool -> mutex);
+    receive -> booking[threadIndex] = true;
+    pool -> bookingsLeft--;
+    if (pool -> bookingsLeft == 0) {
+        pthread_cond_broadcast(&pool -> allBooked);
+    } else {
+        while (pool -> bookingsLeft > 0) {
+            pthread_cond_wait(&pool -> allBooked, &pool -> mutex);
+        }
+    }
+    pthread_mutex_unlock(&pool -> mutex);
+
+    pthread_mutex_lock(&pool -> mutex);
+    bool hasConflict = false;
+    int earliestIndex = threadIndex;
+    for (int i = 0; i < THREAD_COUNT; i++) {
+        if (receive -> booking[i] && i != threadIndex) {
+            earliestIndex = min(earliestIndex, i);
+            hasConflict = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&pool -> mutex);
+
+    if (!hasConflict) {
+        /* Perform match under pool mutex to avoid concurrent deletion */
+        pthread_mutex_lock(&pool->mutex);
+        Matched(process, message, receive, selectedIndex);
+        pool->matched[threadIndex] = true;
+        pthread_mutex_unlock(&pool->mutex);
+        return;
+    }
+
+    if (earliestIndex == threadIndex) {
+        pthread_mutex_lock(&pool -> mutex);
+        Matched(process, message, receive, selectedIndex);
+        pool -> matched[threadIndex] = true;
+
+        R_Node *currentNode = earliestReceive;
+        for (int i = earliestIndex + 1; i < THREAD_COUNT; i++) {
+            if (receive -> booking[i] &&
+                currentNode -> next != NULL &&
+                currentNode -> next -> receive != NULL &&
+                currentNode -> next -> receive -> sequenceID == receive -> sequenceID)
+            {
+                currentNode = currentNode -> next;
+                Matched(process, pool -> messages[i], currentNode -> receive, selectedIndex);
+                pool -> matched[i] = true;
+            } else {
+                pool -> slowPath = true;
+                break;
+            }
+        }
+        pthread_cond_broadcast(&pool -> conflictResolved);
+        pthread_mutex_unlock(&pool -> mutex);
+    } else {
+        pthread_mutex_lock(&pool -> mutex);
+        while (pool -> matched[threadIndex] == false && pool -> slowPath == false) {
+            pthread_cond_wait(&pool -> conflictResolved, &pool -> mutex);
+        }
+        pthread_mutex_unlock(&pool -> mutex);
+    }
 }
 
-void displayMessage(Message *message) {
-    if (message == NULL) return;
-    printf("Message(%d): [%d, %d] @ %f\n",
+char* MessageInfo(Message *message) {
+    if (message == NULL) return NULL;
+
+    char *info = (char*) calloc(INFO_BUFFER_SIZE, sizeof(char));
+    if (!info) {
+        fprintf(stderr, "Memory allocation failed for MessageInfo\n");
+        exit(EXIT_FAILURE);
+    }
+
+    sprintf(info, "M(%d @ %.3f): [%d, %d]",
         message -> destination,
+        message -> timestamp,
         message -> source,
-        message -> tag,
-        message -> timestamp
+        message -> tag
     );
+    return info;
 }

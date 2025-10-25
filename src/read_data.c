@@ -3,10 +3,10 @@
 #define MAX_LINE_LENGTH 256
 #define INITIAL_READ_CAPACITY 64
 
-// const char* incomingMessagesFile = "./data/send_data.csv";
-// const char* postedReceivesFile = "./data/receive_data.csv";
-const char* incomingMessagesFile = "./data/sample_message.csv";
-const char* postedReceivesFile = "./data/sample_receive.csv";
+const char* incomingMessagesFile = "./data/send_data.csv";
+const char* postedReceivesFile = "./data/receive_data.csv";
+// const char* incomingMessagesFile = "./data/sample_message.csv";
+// const char* postedReceivesFile = "./data/sample_receive.csv";
 const char* dataFormat = "%d,%d,%d,%lf";
 
 int MessageTimestampComparator(const void *a, const void *b) {

@@ -26,3 +26,25 @@ int GetProcessIndexFromRank(int rank, Process *processes, int processCount) {
     }
     return -1;
 }
+
+void Matched(Process *process, Message *message, Receive *receive, int selectedIndex) {
+    switch (selectedIndex) {
+    case -1:
+        M_LL_delete(&process -> unexpectedMessages, message);
+        break;
+    case 0:
+        R_HT_delete(&process -> noWildcardTable, receive -> source, receive -> tag);
+        break;
+    case 1:
+        R_HT_delete(&process -> sourceWildcardTable, receive -> source, receive -> tag);
+        break;
+    case 2:
+        R_HT_delete(&process -> tagWildcardTable, receive -> source, receive -> tag);
+        break;
+    case 3:
+        R_LL_delete(&process -> bothWildcardList, receive);
+        break;
+    }
+
+    // printf("Matched %s with %s\n", MessageInfo(message), ReceiveInfo(receive));
+}

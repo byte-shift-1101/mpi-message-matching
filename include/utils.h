@@ -12,6 +12,11 @@
 
 #define HASH_TABLE_SIZE 1024
 #define THREAD_COUNT 4
+#define INFO_BUFFER_SIZE 256
+
+static inline int min(int a, int b) {
+    return (a < b) ? a : b;
+}
 
 static inline bool Contains(int element, int *arr, int length) {
     for (int i = 0; i < length; i++) {

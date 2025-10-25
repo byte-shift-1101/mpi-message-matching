@@ -4,32 +4,35 @@ Process *processes;
 int processCount;
 
 void* worker(void* arg) {
-    ThreadPool *pool = (ThreadPool*) arg;
-    int threadIndex;
-
-    pthread_mutex_lock(&pool -> mutex);
-    threadIndex = pool -> activeCount;
-    pool -> activeCount++;
-    pthread_mutex_unlock(&pool -> mutex);
+    ThreadArgs *args = (ThreadArgs*) arg;
+    ThreadPool *pool = args -> pool;
+    int threadIndex = args -> threadIndex;
 
     while (1) {
-        // If no message, sleep and re-try
-        if (pool -> messages[threadIndex] == NULL) {
-            Delay(0.001);
-            continue;
+        pthread_mutex_lock(&pool -> mutex);
+        while (pool -> messages[threadIndex] == NULL) {
+            pthread_cond_wait(&pool -> assignedMessages, &pool -> mutex);
         }
+        pthread_mutex_unlock(&pool -> mutex);
 
         Message *message = pool -> messages[threadIndex];
-        printf("Thread %d:  M(%d)[%d, %d]\n", threadIndex, message -> destination, message -> source, message -> tag);
+        // printf("Thread %d:  %s\n", threadIndex, MessageInfo(message));
 
         // Process message
         int destinationRank = message -> destination;
         int destinationIndex = GetProcessIndexFromRank(destinationRank, processes, processCount);
-        send_message(&processes[destinationIndex], pool -> messages[threadIndex]);
-        
-        // Signal finishing of current message
-        pool -> messages[threadIndex] = NULL;
+        if (destinationIndex >= 0 && destinationIndex < processCount) {
+            send_message(&processes[destinationIndex], pool -> messages[threadIndex], args);
+        } else {
+            // Invalid destination: mark this thread as matched so it won't be resent
+            pthread_mutex_lock(&pool->mutex);
+            pool->matched[threadIndex] = true;
+            pthread_mutex_unlock(&pool->mutex);
+        }
+
+        // Signal finishing of current message: update shared state under mutex
         pthread_mutex_lock(&pool -> mutex);
+        pool -> messages[threadIndex] = NULL;
         pool -> activeCount--;
         if (pool -> activeCount == 0) pthread_cond_signal(&pool -> allDone);
         pthread_mutex_unlock(&pool -> mutex);
@@ -41,11 +44,21 @@ void* worker(void* arg) {
 void init_thread_pool(ThreadPool* pool, Process *ranks, int rankCount) {
     pthread_mutex_init(&pool -> mutex, NULL);
     pthread_cond_init(&pool -> allDone, NULL);
+    pthread_cond_init(&pool -> assignedMessages, NULL);
+    pthread_cond_init(&pool -> allBooked, NULL);
+    pthread_cond_init(&pool -> conflictResolved, NULL);
+    pool -> slowPath = false;
     pool -> activeCount = 0;
+    pool -> bookingsLeft = 0;
 
     for (int i = 0; i < THREAD_COUNT; ++i) {
         pool -> messages[i] = NULL;
-        pthread_create(&pool -> threads[i], NULL, worker, pool);
+        pool -> matched[i] = false;
+
+        ThreadArgs *args = (ThreadArgs*) malloc(sizeof(ThreadArgs));
+        args -> pool = pool;
+        args -> threadIndex = i;
+        pthread_create(&pool -> threads[i], NULL, worker, args);
     }
 
     processes = ranks;
@@ -55,12 +68,42 @@ void init_thread_pool(ThreadPool* pool, Process *ranks, int rankCount) {
 void ThreadMessages(ThreadPool *pool, Message *messages[THREAD_COUNT], int count) {
     // Send messages
     pthread_mutex_lock(&pool -> mutex);
-    for (int i = 0; i < count; ++i) pool -> messages[i] = messages[i];
+    for (int i = 0; i < THREAD_COUNT; ++i) {
+        pool->matched[i] = false;
+        pool->messages[i] = NULL;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        pool->messages[i] = messages[i];
+        pool->matched[i] = false;
+    }
+
     pool -> activeCount = count;
+    pool -> bookingsLeft = count;
+    pthread_cond_broadcast(&pool -> assignedMessages);
     pthread_mutex_unlock(&pool -> mutex);
 
     // Wait for all to finish
     pthread_mutex_lock(&pool -> mutex);
-    while (pool -> activeCount > 0) pthread_cond_wait(&pool -> allDone, &pool -> mutex);
+    while (pool -> activeCount > 0) {
+        pthread_cond_wait(&pool -> allDone, &pool -> mutex);
+    }
     pthread_mutex_unlock(&pool -> mutex);
+
+    if (pool -> slowPath) {
+        pool -> slowPath = false;
+
+        Message *resendMessages[THREAD_COUNT];
+        int resendCount = 0;
+        for (int i = 0; i < count; i++) {
+            if (!pool->matched[i] && messages[i] != NULL) {
+                resendMessages[resendCount++] = messages[i];
+            }
+        }
+        if (resendCount > 0) {
+            ThreadMessages(pool, resendMessages, resendCount);
+        }
+    }
+
+    // printf("\nThread pool: All messages in batch processed.\n\n");
 }

@@ -2,6 +2,8 @@
 #include "../include/components.h"
 #include "../include/thread_pool.h"
 
+#define VISUALIZE_DELAY 0
+
 Message* GetMessages(int *messageCount);
 Receive* GetReceives(int *receiveCount);
 int* GetRanks(Message *messages, int messageCount, Receive *receives, int receiveCount, int *rankCount);
@@ -18,6 +20,7 @@ int main() {
     int *ranks = GetRanks(messages, messageCount, receives, receiveCount, &processCount);
     Process *processes = (Process*) calloc(processCount, sizeof(Process));
     for (int i = 0; i < processCount; i++) init_process(&processes[i], ranks[i]);
+    AssignSequenceIDs(processes, processCount, receives, receiveCount);
     printf("Created %d ranks\n", processCount);
 
     ThreadPool pool;
@@ -27,10 +30,10 @@ int main() {
         double nextReceive = (receiveIndex != receiveCount) ? receives[receiveIndex].timestamp : __DBL_MAX__;
         double nextMessage = (messageIndex != messageCount) ? messages[messageIndex].timestamp : __DBL_MAX__;
         
-        if (nextReceive < nextMessage) {
+        if (nextReceive <= nextMessage) {
             int posterRank = receives[receiveIndex].rank;
             int posterIndex = GetProcessIndexFromRank(posterRank, processes, processCount);
-            post_receive(&processes[posterIndex], &receives[receiveIndex]);
+            post_receive(&processes[posterIndex], &receives[receiveIndex], &pool);
             receiveIndex++;
             continue;
         }
@@ -44,10 +47,10 @@ int main() {
                 nextMessage = (messageIndex != messageCount) ? messages[messageIndex].timestamp : __DBL_MAX__;
             }
         }
-
+        
         ThreadMessages(&pool, messagesSent, messageSentCount);
 
-        Delay(0.1);
+        Delay(VISUALIZE_DELAY);
     }
 
     // for (int i = 0; i < messageCount + receiveCount; i++) {

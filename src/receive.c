@@ -22,46 +22,58 @@ void init_receive(Receive *receive, int rank, int source, int tag, double timest
     memset(receive -> booking, false, sizeof(receive -> booking));
 }
 
-Receive* EarliestReceive(Receive *noW_receive, Receive *sourceW_receive, Receive *tagW_receive, Receive *bothW_receive, int *earliestIndex) {
+R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int *earliestIndex) {
     int index = -1;
     double earliestTime = __DBL_MAX__;
-    Receive *earliest = NULL;
-
-    if (noW_receive != NULL && earliestTime > noW_receive -> timestamp) {
-        earliest = noW_receive;
-        earliestTime = earliest -> timestamp;
-        index = 0;
+    R_Node *earliest = NULL;
+    /* Check each node defensively: node must be non-NULL and node->receive must be non-NULL */
+    if (noW_receive != NULL && noW_receive->receive != NULL) {
+        double t = noW_receive->receive->timestamp;
+        if (t < earliestTime) {
+            earliest = noW_receive;
+            earliestTime = t;
+            index = 0;
+        }
     }
 
-    if (sourceW_receive != NULL && earliestTime > sourceW_receive -> timestamp) {
-        earliest = sourceW_receive;
-        earliestTime = earliest -> timestamp;
-        index = 1;
+    if (sourceW_receive != NULL && sourceW_receive->receive != NULL) {
+        double t = sourceW_receive->receive->timestamp;
+        if (t < earliestTime) {
+            earliest = sourceW_receive;
+            earliestTime = t;
+            index = 1;
+        }
     }
 
-    if (tagW_receive != NULL && earliestTime > tagW_receive -> timestamp) {
-        earliest = tagW_receive;
-        earliestTime = earliest -> timestamp;
-        index = 2;
+    if (tagW_receive != NULL && tagW_receive->receive != NULL) {
+        double t = tagW_receive->receive->timestamp;
+        if (t < earliestTime) {
+            earliest = tagW_receive;
+            earliestTime = t;
+            index = 2;
+        }
     }
 
-    if (bothW_receive != NULL && earliestTime > bothW_receive -> timestamp) {
-        earliest = bothW_receive;
-        earliestTime = earliest -> timestamp;
-        index = 3;
+    if (bothW_receive != NULL && bothW_receive->receive != NULL) {
+        double t = bothW_receive->receive->timestamp;
+        if (t < earliestTime) {
+            earliest = bothW_receive;
+            earliestTime = t;
+            index = 3;
+        }
     }
 
     *earliestIndex = index;
     return earliest;
 }
 
-void post_receive(Process *process, Receive *receive) {
-    printf("%d -> Receive: [%d, %d] @ %.3f\n",
-        process -> rank,
-        receive -> source,
-        receive -> tag,
-        receive -> timestamp
-    );
+void post_receive(Process *process, Receive *receive, ThreadPool *pool) {
+    // printf("%d -> Receive: [%d, %d] @ %.3f\n",
+    //     process -> rank,
+    //     receive -> source,
+    //     receive -> tag,
+    //     receive -> timestamp
+    // );
 
     Message *earlierMessage = M_LL_find(
         &process -> unexpectedMessages,
@@ -69,29 +81,56 @@ void post_receive(Process *process, Receive *receive) {
         receive -> tag
     );
     if (earlierMessage != NULL) {
-        printf("Matched message [%d, %d] @ %.3f with receive by %d @ %.3f\n", receive -> source, receive -> tag, earlierMessage -> timestamp, receive -> rank, receive -> timestamp);
-        M_LL_delete(&process -> unexpectedMessages, earlierMessage);
-        M_LL_display(&process -> unexpectedMessages);
+        Matched(process, earlierMessage, receive, -1);
+        // M_LL_display(&process -> unexpectedMessages, pool);
         return;
     }
 
-    if (receive -> source != WILDCARD && receive -> tag != WILDCARD) {
-        R_HT_insert(&process -> noWildcardTable, receive);
-    } else if (receive -> source != WILDCARD) {
-        R_HT_insert(&process -> tagWildcardTable, receive);
-    } else if (receive -> tag != WILDCARD) {
-        R_HT_insert(&process -> sourceWildcardTable, receive);
+    if (receive->source != WILDCARD && receive->tag != WILDCARD) {
+        R_HT_insert(&process->noWildcardTable, receive);
+    } else if (receive->source == WILDCARD && receive->tag != WILDCARD) {
+        R_HT_insert(&process->sourceWildcardTable, receive);
+    } else if (receive->source != WILDCARD && receive->tag == WILDCARD) {
+        R_HT_insert(&process->tagWildcardTable, receive);
     } else {
-        R_LL_insert(&process -> bothWildcardList, receive);
+        R_LL_insert(&process->bothWildcardList, receive);
     }
 }
 
-void displayReceive(Receive *receive) {
-    if (receive == NULL) return;
-    printf("Receive(%d): [%d, %d] @ %f\n",
+void AssignSequenceIDs(Process *processes, int processCount, Receive *receives, int receiveCount) {
+    if (receives == NULL || receiveCount <= 0) return;
+
+    Receive *previousReceive[processCount];
+    for (int i = 0; i < processCount; i++) previousReceive[i] = NULL;
+
+    for (int i = 0; i < receiveCount; i++) {
+        Receive *currentReceive = &receives[i];
+        int processIndex = GetProcessIndexFromRank(currentReceive -> rank, processes, processCount);
+
+        if (previousReceive[processIndex] == NULL) {
+            currentReceive -> sequenceID = 0;
+        } else {
+            currentReceive -> sequenceID = previousReceive[processIndex] -> sequenceID;
+            if (!(currentReceive -> source == previousReceive[processIndex] -> source && currentReceive -> tag == previousReceive[processIndex] -> tag)) currentReceive -> sequenceID++;
+        }
+        previousReceive[processIndex] = currentReceive;
+    }
+}
+
+char* ReceiveInfo(Receive *receive) {
+    if (receive == NULL) return NULL;
+
+    char *info = (char*) calloc(INFO_BUFFER_SIZE, sizeof(char));
+    if (!info) {
+        fprintf(stderr, "Memory allocation failed for ReceiveInfo\n");
+        exit(EXIT_FAILURE);
+    }
+
+    sprintf(info, "R(%d @ %.3f): [%d, %d]",
         receive -> rank,
+        receive -> timestamp,
         receive -> source,
-        receive -> tag,
-        receive -> timestamp
+        receive -> tag
     );
+    return info;
 }

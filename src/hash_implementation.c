@@ -1,11 +1,13 @@
 #include "../include/components.h"
+#include "../include/thread_pool.h"
 
-int hashFunction(int source, int tag) {
+unsigned int hashFunction(int source, int tag) {
     unsigned int a = (unsigned int)source;
     unsigned int b = (unsigned int)tag;
     a = ((a >> 16) ^ a) * 0x45d9f3b;
     b = ((b >> 16) ^ b) * 0x45d9f3b;
-    return a ^ (b << 1);
+    unsigned int h = a ^ (b << 1);
+    return h;
 }
 
 R_HashTable* R_HT_create() {
@@ -26,31 +28,40 @@ void R_HT_init(R_HashTable *table) {
 
 void R_HT_insert(R_HashTable *table, Receive *receive) {
     if (table == NULL || receive == NULL) return;
-    int listIndex = hashFunction(receive -> source, receive -> tag) % HASH_TABLE_SIZE;
-    R_LL_insert(&table -> list[listIndex], receive);
+    unsigned int raw = hashFunction(receive->source, receive->tag);
+    int listIndex = (int)(raw % (unsigned int)HASH_TABLE_SIZE);
+    R_LL_insert(&table->list[listIndex], receive);
 }
 
-Receive* R_HT_find(R_HashTable *table, int source, int tag) {
+R_Node* R_HT_find(R_HashTable *table, int source, int tag) {
     if (table == NULL) return NULL;
-    int listIndex = hashFunction(source, tag) % HASH_TABLE_SIZE;
-    return R_LL_find(&table -> list[listIndex], source, tag);
+    unsigned int raw = hashFunction(source, tag);
+    int listIndex = (int)(raw % (unsigned int)HASH_TABLE_SIZE);
+    return R_LL_find(&table->list[listIndex], source, tag);
 }
 
 void R_HT_delete(R_HashTable *table, int source, int tag) {
     if (table == NULL) return;
     
-    Receive *requiredReceive = R_HT_find(table, source, tag);
+    R_Node *requiredReceive = R_HT_find(table, source, tag);
     if (requiredReceive == NULL) {
         fprintf(stderr, "Couldn't find any posted receive with given source and tag\n");
         exit(EXIT_FAILURE);
     }
-    
-    int listIndex = hashFunction(source, tag) % HASH_TABLE_SIZE;
-    R_LL_delete(&table -> list[listIndex], requiredReceive);
+    unsigned int raw = hashFunction(source, tag);
+    int listIndex = (int)(raw % (unsigned int)HASH_TABLE_SIZE);
+    R_LL_delete(&table->list[listIndex], requiredReceive->receive);
 }
 
-void R_HT_display(R_HashTable *table) {
-    printf("\n-------\n");
-    for (int i = 0; i < HASH_TABLE_SIZE; i++) R_LL_display(&table -> list[i]);
-    printf("-------\n");
+void R_HT_display(R_HashTable *table, ThreadPool *pool) {
+    if (table == NULL) return;
+
+    pthread_mutex_lock(&pool -> mutex);
+    // printf("\n-------\n");
+    printf("> Table:\n");
+    for (int i = 0; i < HASH_TABLE_SIZE; i++) {
+        R_LL_display(&table -> list[i], pool);
+    }
+    // printf("-------\n");
+    pthread_mutex_unlock(&pool -> mutex);
 }

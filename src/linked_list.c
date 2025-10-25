@@ -1,4 +1,5 @@
 #include "../include/components.h"
+#include "../include/thread_pool.h"
 
 // For posted receives
 R_Node* create_R_Node(Receive *receive) {
@@ -37,12 +38,12 @@ void R_LL_insert(R_LinkedList *linkedList, Receive *receive) {
     else linkedList -> tail = linkedList -> tail -> next = new_node;
 }
 
-Receive* R_LL_find(R_LinkedList *linkedList, int source, int tag) {
+R_Node* R_LL_find(R_LinkedList *linkedList, int source, int tag) {
     if (linkedList == NULL || linkedList -> head == NULL) return NULL;
     
     R_Node *curr_node = linkedList -> head;
     while (curr_node != NULL) {
-        if (curr_node -> receive -> source == source && curr_node -> receive -> tag == tag) return curr_node -> receive;
+        if (curr_node -> receive -> source == source && curr_node -> receive -> tag == tag) return curr_node;
         curr_node = curr_node -> next;
     }
     return NULL;
@@ -66,7 +67,9 @@ void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
         if (prev_node != NULL) prev_node -> next = curr_node -> next;
         else linkedList -> head = curr_node -> next;
 
+        if (curr_node -> next == NULL) linkedList -> tail = prev_node;
         if (linkedList -> head == NULL) linkedList -> tail = NULL;
+
         free(curr_node);
     } else {
         fprintf(stderr, "Couldn't find provided receive in the list\n");
@@ -74,15 +77,18 @@ void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
     }
 }
 
-void R_LL_display(R_LinkedList *linkedList) {
+void R_LL_display(R_LinkedList *linkedList, ThreadPool *pool) {
     if (linkedList == NULL || linkedList -> head == NULL) return;
 
+    // pthread_mutex_lock(&pool -> mutex);
+    printf("\t> LL: ");
     R_Node *currNode = linkedList -> head;
     while (currNode != NULL) {
-        printf("R[%d, %d] ", currNode -> receive -> source, currNode -> receive -> tag);
+        printf("%s ", ReceiveInfo(currNode -> receive));
         currNode = currNode -> next;
     }
     printf("\n");
+    // pthread_mutex_unlock(&pool -> mutex);
 }
 
 // For unexpected messages
@@ -151,7 +157,9 @@ void M_LL_delete(M_LinkedList *linkedList, Message *message) {
         if (prev_node != NULL) prev_node -> next = curr_node -> next;
         else linkedList -> head = curr_node -> next;
 
+        if (curr_node -> next == NULL) linkedList -> tail = prev_node;
         if (linkedList -> head == NULL) linkedList -> tail = NULL;
+
         free(curr_node);
     } else {
         fprintf(stderr, "Couldn't find provided message in the list\n");
@@ -159,12 +167,13 @@ void M_LL_delete(M_LinkedList *linkedList, Message *message) {
     }
 }
 
-void M_LL_display(M_LinkedList *linkedList) {
+void M_LL_display(M_LinkedList *linkedList, ThreadPool *pool) {
     if (linkedList == NULL || linkedList -> head == NULL) return;
 
+    printf("> UMQ: ");
     M_Node *currNode = linkedList -> head;
     while (currNode != NULL) {
-        printf("R[%d, %d] ", currNode -> message -> source, currNode -> message -> tag);
+        printf("%s ", MessageInfo(currNode -> message));
         currNode = currNode -> next;
     }
     printf("\n");
