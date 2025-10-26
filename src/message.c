@@ -54,7 +54,7 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
 
     Receive *receive = earliestReceive -> receive;
     pthread_mutex_lock(&pool -> mutex);
-    receive -> booking[threadIndex] = true;
+    booking_set(receive, threadIndex);
     pool -> bookingsLeft--;
     if (pool -> bookingsLeft == 0) {
         pthread_cond_broadcast(&pool -> allBooked);
@@ -69,7 +69,7 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
     bool hasConflict = false;
     int earliestIndex = threadIndex;
     for (int i = 0; i < THREAD_COUNT; i++) {
-        if (receive -> booking[i] && i != threadIndex) {
+        if (booking_get(receive, i) && i != threadIndex) {
             earliestIndex = min(earliestIndex, i);
             hasConflict = true;
             break;
@@ -93,7 +93,7 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
 
         R_Node *currentNode = earliestReceive;
         for (int i = earliestIndex + 1; i < THREAD_COUNT; i++) {
-            if (receive -> booking[i] &&
+                if (booking_get(receive, i) &&
                 currentNode -> next != NULL &&
                 currentNode -> next -> receive != NULL &&
                 currentNode -> next -> receive -> sequenceID == receive -> sequenceID)

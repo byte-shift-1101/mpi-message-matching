@@ -1,7 +1,8 @@
 #ifndef COMPONENTS_H
 #define COMPONENTS_H
 
-#include "../include/utils.h"
+#include "utils.h"
+#include "fenwick_tree.h"
 
 #define WILDCARD -1
 
@@ -32,7 +33,7 @@ typedef struct Receive {
     int rank, source, tag;
     double timestamp;
     int sequenceID;
-    bool booking[THREAD_COUNT];
+    FenwickTree *booking; // Fenwick tree (size THREAD_COUNT) to store bookings as 0/1 per thread (1-based internally)
 } Receive;
 
 Receive* create_receive(int rank, int source, int tag, double timestamp);
@@ -41,6 +42,36 @@ void post_receive(Process *process, Receive *receive, ThreadPool *pool);
 R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int *earliestIndex);
 void AssignSequenceIDs(Process *processes, int processCount, Receive *receives, int receiveCount);
 char* ReceiveInfo(Receive *receive);
+
+// Booking helpers using Fenwick tree
+static inline void booking_set(Receive *r, int threadIndex) {
+    if (!r || !r->booking) return;
+    int pos = threadIndex + 1; // fenwick uses 1-based
+    int curr = queryFenwickTree(r->booking, pos) - queryFenwickTree(r->booking, pos - 1);
+    if (curr == 0) updateFenwickTree(r->booking, pos, 1);
+}
+
+static inline void booking_clear(Receive *r, int threadIndex) {
+    if (!r || !r->booking) return;
+    int pos = threadIndex + 1;
+    int curr = queryFenwickTree(r->booking, pos) - queryFenwickTree(r->booking, pos - 1);
+    if (curr == 1) updateFenwickTree(r->booking, pos, -1);
+}
+
+static inline bool booking_get(Receive *r, int threadIndex) {
+    if (!r || !r->booking) return false;
+    int pos = threadIndex + 1;
+    int curr = queryFenwickTree(r->booking, pos) - queryFenwickTree(r->booking, pos - 1);
+    return curr == 1;
+}
+
+static inline void booking_free(Receive *r) {
+    if (!r) return;
+    if (r->booking) {
+        freeFenwickTree(r->booking);
+        r->booking = NULL;
+    }
+}
 
 // Linked list and their nodes for posted receives
 typedef struct R_Node {

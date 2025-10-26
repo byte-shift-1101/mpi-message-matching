@@ -20,7 +20,8 @@ void init_receive(Receive *receive, int rank, int source, int tag, double timest
     receive -> tag = tag;
     receive -> timestamp = timestamp;
     receive -> sequenceID = 0;
-    memset(receive -> booking, false, sizeof(receive -> booking));
+    /* Initialize Fenwick tree for bookings (all zeros) */
+    receive -> booking = createFenwickTree(THREAD_COUNT);
 }
 
 R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int *earliestIndex) {

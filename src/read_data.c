@@ -90,6 +90,8 @@ Receive* GetReceives(int *receiveCount) {
             capacity *= 2;
             Receive* temp = (Receive*) realloc(receives, sizeof(Receive) * capacity);
             if (temp == NULL) {
+                /* free any per-receive Fenwick trees before freeing the array */
+                for (size_t j = 0; j < count; j++) booking_free(&receives[j]);
                 free(receives);
                 fclose(file);
                 return NULL;

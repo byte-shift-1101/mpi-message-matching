@@ -91,6 +91,10 @@ int main() {
     }
 
     free(messages);
+    /* free Fenwick booking trees inside each receive to avoid leaks */
+    for (int i = 0; i < receiveCount; i++) {
+        booking_free(&receives[i]);
+    }
     free(receives);
 
     return 0;
