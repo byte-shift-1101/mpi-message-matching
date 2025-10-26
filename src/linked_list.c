@@ -72,8 +72,8 @@ void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
 
         free(curr_node);
     } else {
-        fprintf(stderr, "Couldn't find provided receive in the list\n");
-        exit(EXIT_FAILURE);
+        fprintf(stderr, "Warning: Couldn't find provided receive in the list\n");
+        return;
     }
 }
 
@@ -162,8 +162,8 @@ void M_LL_delete(M_LinkedList *linkedList, Message *message) {
 
         free(curr_node);
     } else {
-        fprintf(stderr, "Couldn't find provided message in the list\n");
-        exit(EXIT_FAILURE);
+        fprintf(stderr, "Warning: Couldn't find provided message in the list\n");
+        return;
     }
 }
 

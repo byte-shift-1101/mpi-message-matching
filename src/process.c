@@ -46,5 +46,16 @@ void Matched(Process *process, Message *message, Receive *receive, int selectedI
         break;
     }
 
+    process -> stats.matched++;
+
     // printf("Matched %s with %s\n", MessageInfo(message), ReceiveInfo(receive));
+}
+
+void StatsDisplay(Process *process) {
+    printf("P(%d): (%d, %d, %d)\n",
+        process -> rank,
+        process -> stats.totalMessages,
+        process -> stats.totalReceives,
+        process -> stats.matched
+    );
 }

@@ -1,4 +1,5 @@
 #include "../include/components.h"
+#include "../include/thread_pool.h"
 
 Receive* create_receive(int rank, int source, int tag, double timestamp) {
     Receive *receive = (Receive*) malloc(sizeof(Receive));
@@ -74,6 +75,10 @@ void post_receive(Process *process, Receive *receive, ThreadPool *pool) {
     //     receive -> tag,
     //     receive -> timestamp
     // );
+
+    pthread_mutex_lock(&pool -> mutex);
+    process -> stats.totalReceives++;
+    pthread_mutex_unlock(&pool -> mutex);
 
     Message *earlierMessage = M_LL_find(
         &process -> unexpectedMessages,

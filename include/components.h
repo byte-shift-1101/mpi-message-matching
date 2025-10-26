@@ -92,8 +92,7 @@ void R_HT_delete(R_HashTable *table, int source, int tag);
 void R_HT_display(R_HashTable *table, ThreadPool *pool);
 
 typedef struct Stats {
-    int totalMessages, messagesMatched;
-    int totalReceives, receivesMatched;
+    int totalMessages,  totalReceives, matched;
 } Stats;
 
 typedef struct Process {
@@ -108,5 +107,6 @@ Process* create_process(int rank);
 void init_process(Process *process, int rank);
 int GetProcessIndexFromRank(int rank, Process *processes, int processCount);
 void Matched(Process *process, Message *message, Receive *receive, int selectedIndex);
+void StatsDisplay(Process *process);
 
 #endif

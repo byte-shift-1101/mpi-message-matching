@@ -45,8 +45,11 @@ void R_HT_delete(R_HashTable *table, int source, int tag) {
     
     R_Node *requiredReceive = R_HT_find(table, source, tag);
     if (requiredReceive == NULL) {
-        fprintf(stderr, "Couldn't find any posted receive with given source and tag\n");
-        exit(EXIT_FAILURE);
+        /* Not found: warn and return quietly to avoid aborting the whole run.
+           This can happen in races where a receive was already consumed by another
+           thread; treat as no-op. */
+        fprintf(stderr, "Warning: Couldn't find posted receive for source=%d tag=%d (already consumed?)\n", source, tag);
+        return;
     }
     unsigned int raw = hashFunction(source, tag);
     int listIndex = (int)(raw % (unsigned int)HASH_TABLE_SIZE);

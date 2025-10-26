@@ -23,9 +23,13 @@ void init_message(Message *message, int source, int destination, int tag, double
 
 void send_message(Process *process, Message *message, ThreadArgs *args) {
     if (!process || !message || !args) return;
-    
+
     ThreadPool *pool = args->pool;
     int threadIndex = args->threadIndex;
+    
+    pthread_mutex_lock(&pool -> mutex);
+    process -> stats.totalMessages++;
+    pthread_mutex_unlock(&pool -> mutex);
 
     // pthread_mutex_lock(&pool -> mutex);
     R_Node *noW_receive = R_HT_find(&process->noWildcardTable, message->source, message->tag);
