@@ -117,7 +117,7 @@ int* GetRanks(Message *messages, int messageCount, Receive *receives, int receiv
     int *processRanks = (int*) calloc(capacity, sizeof(int));
 
     for (int i = 0; i < messageCount; i++) {
-        if (!Contains(messages[i].destination, processRanks, count)) {
+        if (!Contains(messages[i].destination, processRanks, count, NULL)) {
             processRanks[count] = messages[i].destination;
             count++;
 
@@ -132,7 +132,7 @@ int* GetRanks(Message *messages, int messageCount, Receive *receives, int receiv
             }
         }
         
-        if (!Contains(messages[i].source, processRanks, count)) {
+        if (!Contains(messages[i].source, processRanks, count, NULL)) {
             processRanks[count] = messages[i].source;
             count++;
             
@@ -150,7 +150,7 @@ int* GetRanks(Message *messages, int messageCount, Receive *receives, int receiv
     }
 
     for (int i = 0; i < receiveCount; i++) {
-        if (!Contains(receives[i].rank, processRanks, count)) {
+        if (!Contains(receives[i].rank, processRanks, count, NULL)) {
             processRanks[count] = receives[i].rank;
             count++;
 
@@ -165,7 +165,7 @@ int* GetRanks(Message *messages, int messageCount, Receive *receives, int receiv
             }
         }
         
-        if (!Contains(receives[i].source, processRanks, count)) {
+        if (!Contains(receives[i].source, processRanks, count, NULL)) {
             processRanks[count] = receives[i].source;
             count++;
 

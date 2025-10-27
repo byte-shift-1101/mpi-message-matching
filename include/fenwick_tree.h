@@ -38,4 +38,11 @@ static inline void freeFenwickTree(FenwickTree *fenwickTree) {
     }
 }
 
+// Reset all values in the Fenwick tree to zero (keeps allocated buffer)
+static inline void resetFenwickTree(FenwickTree *fenwickTree) {
+    if (!fenwickTree) return;
+    // tree[0] is unused; set whole buffer to zero
+    for (int i = 0; i <= fenwickTree->size; ++i) fenwickTree->tree[i] = 0;
+}
+
 #endif

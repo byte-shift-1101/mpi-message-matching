@@ -19,6 +19,7 @@ void init_message(Message *message, int source, int destination, int tag, double
     message -> destination = destination;
     message -> tag = tag;
     message -> timestamp = timestamp;
+    message -> hash = hashFunction(source, tag);
 }
 
 void send_message(Process *process, Message *message, ThreadArgs *args) {
@@ -32,19 +33,21 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
     pthread_mutex_unlock(&pool -> mutex);
 
     // pthread_mutex_lock(&pool -> mutex);
-    R_Node *noW_receive = R_HT_find(&process->noWildcardTable, message->source, message->tag);
-    R_Node *tagW_receive = R_HT_find(&process->tagWildcardTable, message->source, WILDCARD);
-    R_Node *sourceW_receive = R_HT_find(&process->sourceWildcardTable, WILDCARD, message->tag);
-    R_Node *bothW_receive = R_LL_find(&process -> bothWildcardList, message -> source, message -> tag);
+    R_Node *noW_receive = R_HT_find_using_hash(&process->noWildcardTable, message->hash);
+    R_Node *tagW_receive = R_HT_find_using_hash(&process->tagWildcardTable, message->hash);
+    R_Node *sourceW_receive = R_HT_find_using_hash(&process->sourceWildcardTable, message->hash);
+    R_Node *bothW_receive = R_LL_find_using_hash(&process -> bothWildcardList, message -> hash);
     // pthread_mutex_unlock(&pool -> mutex);
 
     int selectedIndex = -1;
-    R_Node *earliestReceive = EarliestReceive(noW_receive, sourceW_receive, tagW_receive, bothW_receive, &selectedIndex);
+    R_Node *earliestReceive = EarliestReceive(noW_receive, sourceW_receive, tagW_receive, bothW_receive, threadIndex, &selectedIndex);
     if (selectedIndex == -1) {
         pthread_mutex_lock(&pool -> mutex);
         M_LL_insert(&process -> unexpectedMessages, message);
         pool -> bookingsLeft--;
         pool -> matched[threadIndex] = true;
+        if (pool->bookedFT) updateFenwickTree(pool->bookedFT, threadIndex + 1, 1);
+        pthread_cond_broadcast(&pool -> threadBooked);
         if (pool -> bookingsLeft == 0) {
             pthread_cond_broadcast(&pool -> allBooked);
         }
@@ -56,26 +59,23 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
     pthread_mutex_lock(&pool -> mutex);
     booking_set(receive, threadIndex);
     pool -> bookingsLeft--;
-    if (pool -> bookingsLeft == 0) {
-        pthread_cond_broadcast(&pool -> allBooked);
-    } else {
-        while (pool -> bookingsLeft > 0) {
-            pthread_cond_wait(&pool -> allBooked, &pool -> mutex);
-        }
+    updateFenwickTree(pool -> bookedFT, threadIndex + 1, 1);
+
+    pthread_cond_broadcast(&pool -> threadBooked);
+    while (!matched_prefix_all(pool, threadIndex)) {
+        pthread_cond_wait(&pool -> threadBooked, &pool -> mutex);
     }
     pthread_mutex_unlock(&pool -> mutex);
 
-    pthread_mutex_lock(&pool -> mutex);
     bool hasConflict = false;
     int earliestIndex = threadIndex;
-    for (int i = 0; i < THREAD_COUNT; i++) {
-        if (booking_get(receive, i) && i != threadIndex) {
-            earliestIndex = min(earliestIndex, i);
+    for (int i = 0; i < threadIndex; i++) {
+        if (booking_get(receive, i)) {
+            earliestIndex = i;
             hasConflict = true;
             break;
         }
     }
-    pthread_mutex_unlock(&pool -> mutex);
 
     if (!hasConflict) {
         /* Perform match under pool mutex to avoid concurrent deletion */
@@ -102,6 +102,8 @@ void send_message(Process *process, Message *message, ThreadArgs *args) {
                 Matched(process, pool -> messages[i], currentNode -> receive, selectedIndex);
                 pool -> matched[i] = true;
             } else {
+                process->stats.conflicts++;
+                process->stats.slowPathsTaken++;
                 pool -> slowPath = true;
                 break;
             }

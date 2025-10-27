@@ -49,6 +49,17 @@ R_Node* R_LL_find(R_LinkedList *linkedList, int source, int tag) {
     return NULL;
 }
 
+R_Node* R_LL_find_using_hash(R_LinkedList *linkedList, unsigned int hash) {
+    if (linkedList == NULL || linkedList -> head == NULL) return NULL;
+    
+    R_Node *curr_node = linkedList -> head;
+    while (curr_node != NULL) {
+        if (hashFunction(curr_node -> receive -> source, curr_node -> receive -> tag) == hash) return curr_node;
+        curr_node = curr_node -> next;
+    }
+    return NULL;
+}
+
 void R_LL_delete(R_LinkedList *linkedList, Receive *receive) {
     if (linkedList == NULL || linkedList -> head == NULL) return;
 
@@ -134,6 +145,17 @@ Message* M_LL_find(M_LinkedList *linkedList, int source, int tag) {
     M_Node *curr_node = linkedList -> head;
     while (curr_node != NULL) {
         if (curr_node -> message -> source == source && curr_node -> message -> tag == tag) return curr_node -> message;
+        curr_node = curr_node -> next;
+    }
+    return NULL;
+}
+
+Message* M_LL_find_using_hash(M_LinkedList *linkedList, unsigned int hash) {
+    if (linkedList == NULL || linkedList -> head == NULL) return NULL;
+    
+    M_Node *curr_node = linkedList -> head;
+    while (curr_node != NULL) {
+        if (hashFunction(curr_node -> message -> source, curr_node -> message -> tag) == hash) return curr_node -> message;
         curr_node = curr_node -> next;
     }
     return NULL;

@@ -40,6 +40,12 @@ R_Node* R_HT_find(R_HashTable *table, int source, int tag) {
     return R_LL_find(&table->list[listIndex], source, tag);
 }
 
+R_Node* R_HT_find_using_hash(R_HashTable *table, unsigned int hash) {
+    if (table == NULL) return NULL;
+    int listIndex = (int)(hash % (unsigned int)HASH_TABLE_SIZE);
+    return R_LL_find_using_hash(&table->list[listIndex], hash);
+}
+
 void R_HT_delete(R_HashTable *table, int source, int tag) {
     if (table == NULL) return;
     
@@ -53,6 +59,21 @@ void R_HT_delete(R_HashTable *table, int source, int tag) {
     }
     unsigned int raw = hashFunction(source, tag);
     int listIndex = (int)(raw % (unsigned int)HASH_TABLE_SIZE);
+    R_LL_delete(&table->list[listIndex], requiredReceive->receive);
+}
+
+void R_HT_delete_using_hash(R_HashTable *table, unsigned int hash) {
+    if (table == NULL) return;
+
+    R_Node *requiredReceive = R_HT_find_using_hash(table, hash);
+    if (requiredReceive == NULL) {
+        /* Not found: warn and return quietly to avoid aborting the whole run.
+           This can happen in races where a receive was already consumed by another
+           thread; treat as no-op. */
+        fprintf(stderr, "Warning: Couldn't find posted receive (already consumed?)\n");
+        return;
+    }
+    int listIndex = (int)(hash % (unsigned int)HASH_TABLE_SIZE);
     R_LL_delete(&table->list[listIndex], requiredReceive->receive);
 }
 

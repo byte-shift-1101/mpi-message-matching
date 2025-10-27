@@ -18,6 +18,11 @@ void init_process(Process *process, int rank) {
     R_HT_init(&process -> tagWildcardTable);
     R_LL_init(&process -> bothWildcardList);
     M_LL_init(&process -> unexpectedMessages);
+    // Initialize stats counters
+    process->stats.totalMessages = 0;
+    process->stats.totalReceives = 0;
+    process->stats.matched = 0;
+    process->stats.conflicts = 0;
 }
 
 int GetProcessIndexFromRank(int rank, Process *processes, int processCount) {
@@ -33,13 +38,13 @@ void Matched(Process *process, Message *message, Receive *receive, int selectedI
         M_LL_delete(&process -> unexpectedMessages, message);
         break;
     case 0:
-        R_HT_delete(&process -> noWildcardTable, receive -> source, receive -> tag);
+        R_HT_delete_using_hash(&process -> noWildcardTable, message -> hash);
         break;
     case 1:
-        R_HT_delete(&process -> sourceWildcardTable, receive -> source, receive -> tag);
+        R_HT_delete_using_hash(&process -> sourceWildcardTable, message -> hash);
         break;
     case 2:
-        R_HT_delete(&process -> tagWildcardTable, receive -> source, receive -> tag);
+        R_HT_delete_using_hash(&process -> tagWildcardTable, message -> hash);
         break;
     case 3:
         R_LL_delete(&process -> bothWildcardList, receive);
@@ -52,10 +57,12 @@ void Matched(Process *process, Message *message, Receive *receive, int selectedI
 }
 
 void StatsDisplay(Process *process) {
-    printf("P(%d): (%d, %d, %d)\n",
+    printf("P(%d): (%d, %d, %d, %d, %d)\n",
         process -> rank,
         process -> stats.totalMessages,
         process -> stats.totalReceives,
-        process -> stats.matched
+        process -> stats.matched,
+        process -> stats.conflicts,
+        process -> stats.slowPathsTaken
     );
 }

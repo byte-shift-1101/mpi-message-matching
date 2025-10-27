@@ -20,6 +20,7 @@ typedef struct ThreadArgs ThreadArgs;
 // Incoming messages
 typedef struct Message{
     int source, destination, tag;
+    unsigned int hash;
     double timestamp;
 } Message;
 
@@ -39,7 +40,7 @@ typedef struct Receive {
 Receive* create_receive(int rank, int source, int tag, double timestamp);
 void init_receive(Receive *receive, int rank, int source, int tag, double timestamp);
 void post_receive(Process *process, Receive *receive, ThreadPool *pool);
-R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int *earliestIndex);
+R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int threadIndex, int *earliestIndex);
 void AssignSequenceIDs(Process *processes, int processCount, Receive *receives, int receiveCount);
 char* ReceiveInfo(Receive *receive);
 
@@ -65,6 +66,15 @@ static inline bool booking_get(Receive *r, int threadIndex) {
     return curr == 1;
 }
 
+// Return true if any thread with index < threadIndex has booked this receive
+static inline bool booking_any_before(Receive *r, int threadIndex) {
+    if (!r || !r->booking) return false;
+    if (threadIndex <= 0) return false;
+    // queryFenwickTree is 1-based; asking for prefix of size `threadIndex`
+    int sum = queryFenwickTree(r->booking, threadIndex);
+    return sum > 0;
+}
+
 static inline void booking_free(Receive *r) {
     if (!r) return;
     if (r->booking) {
@@ -88,6 +98,7 @@ R_LinkedList* R_LL_create();
 void R_LL_init(R_LinkedList *linkedList);
 void R_LL_insert(R_LinkedList *linkedList, Receive *receive);
 R_Node* R_LL_find(R_LinkedList *linkedList, int source, int tag);
+R_Node* R_LL_find_using_hash(R_LinkedList *linkedList, unsigned int hash);
 void R_LL_delete(R_LinkedList *linkedList, Receive *receive);
 void R_LL_display(R_LinkedList *linkedList, ThreadPool *pool);
 
@@ -106,6 +117,7 @@ M_LinkedList* M_LL_create();
 void M_LL_init(M_LinkedList *linkedList);
 void M_LL_insert(M_LinkedList *linkedList, Message *message);
 Message* M_LL_find(M_LinkedList *linkedList, int source, int tag);
+Message* M_LL_find_using_hash(M_LinkedList *linkedList, unsigned int hash);
 void M_LL_delete(M_LinkedList *linkedList, Message *message);
 void M_LL_display(M_LinkedList *linkedList, ThreadPool *pool);
 
@@ -119,12 +131,15 @@ R_HashTable* R_HT_create();
 void R_HT_init(R_HashTable *table);
 void R_HT_insert(R_HashTable *table, Receive *receive);
 R_Node* R_HT_find(R_HashTable *table, int source, int tag);
+R_Node* R_HT_find_using_hash(R_HashTable *table, unsigned int hash);
 void R_HT_delete(R_HashTable *table, int source, int tag);
+void R_HT_delete_using_hash(R_HashTable *table, unsigned int hash);
 void R_HT_display(R_HashTable *table, ThreadPool *pool);
 
 typedef struct Stats {
-    int totalMessages,  totalReceives, matched;
+    int totalMessages,  totalReceives, matched, conflicts, slowPathsTaken;
 } Stats;
+
 
 typedef struct Process {
     int rank, sequenceCounter;

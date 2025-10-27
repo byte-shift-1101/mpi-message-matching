@@ -24,44 +24,53 @@ void init_receive(Receive *receive, int rank, int source, int tag, double timest
     receive -> booking = createFenwickTree(THREAD_COUNT);
 }
 
-R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int *earliestIndex) {
+R_Node* EarliestReceive(R_Node *noW_receive, R_Node *sourceW_receive, R_Node *tagW_receive, R_Node *bothW_receive, int threadIndex, int *earliestIndex) {
     int index = -1;
     double earliestTime = __DBL_MAX__;
     R_Node *earliest = NULL;
     /* Check each node defensively: node must be non-NULL and node->receive must be non-NULL */
     if (noW_receive != NULL && noW_receive->receive != NULL) {
-        double t = noW_receive->receive->timestamp;
-        if (t < earliestTime) {
-            earliest = noW_receive;
-            earliestTime = t;
-            index = 0;
+        // Skip this candidate if any lower-index thread has already booked it
+        if (!booking_any_before(noW_receive->receive, threadIndex)) {
+            double t = noW_receive->receive->timestamp;
+            if (t < earliestTime) {
+                earliest = noW_receive;
+                earliestTime = t;
+                index = 0;
+            }
         }
     }
 
     if (sourceW_receive != NULL && sourceW_receive->receive != NULL) {
-        double t = sourceW_receive->receive->timestamp;
-        if (t < earliestTime) {
-            earliest = sourceW_receive;
-            earliestTime = t;
-            index = 1;
+        if (!booking_any_before(sourceW_receive->receive, threadIndex)) {
+            double t = sourceW_receive->receive->timestamp;
+            if (t < earliestTime) {
+                earliest = sourceW_receive;
+                earliestTime = t;
+                index = 1;
+            }
         }
     }
 
     if (tagW_receive != NULL && tagW_receive->receive != NULL) {
-        double t = tagW_receive->receive->timestamp;
-        if (t < earliestTime) {
-            earliest = tagW_receive;
-            earliestTime = t;
-            index = 2;
+        if (!booking_any_before(tagW_receive->receive, threadIndex)) {
+            double t = tagW_receive->receive->timestamp;
+            if (t < earliestTime) {
+                earliest = tagW_receive;
+                earliestTime = t;
+                index = 2;
+            }
         }
     }
 
     if (bothW_receive != NULL && bothW_receive->receive != NULL) {
-        double t = bothW_receive->receive->timestamp;
-        if (t < earliestTime) {
-            earliest = bothW_receive;
-            earliestTime = t;
-            index = 3;
+        if (!booking_any_before(bothW_receive->receive, threadIndex)) {
+            double t = bothW_receive->receive->timestamp;
+            if (t < earliestTime) {
+                earliest = bothW_receive;
+                earliestTime = t;
+                index = 3;
+            }
         }
     }
 

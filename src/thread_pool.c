@@ -47,9 +47,11 @@ void init_thread_pool(ThreadPool* pool, Process *ranks, int rankCount) {
     pthread_cond_init(&pool -> assignedMessages, NULL);
     pthread_cond_init(&pool -> allBooked, NULL);
     pthread_cond_init(&pool -> conflictResolved, NULL);
+    pthread_cond_init(&pool -> threadBooked, NULL);
     pool -> slowPath = false;
     pool -> activeCount = 0;
     pool -> bookingsLeft = 0;
+    pool -> bookedFT = createFenwickTree(THREAD_COUNT);
 
     for (int i = 0; i < THREAD_COUNT; ++i) {
         pool -> messages[i] = NULL;
@@ -72,10 +74,23 @@ void ThreadMessages(ThreadPool *pool, Message *messages[THREAD_COUNT], int count
         pool->matched[i] = false;
         pool->messages[i] = NULL;
     }
+    if (pool->bookedFT) resetFenwickTree(pool->bookedFT);
 
+    unsigned int hashes[THREAD_COUNT], hashesCount[THREAD_COUNT];
+    int hashesNum = 0;
     for (int i = 0; i < count; ++i) {
         pool->messages[i] = messages[i];
         pool->matched[i] = false;
+
+        int index = -1;
+        if (Contains(pool -> messages[i] -> hash, (int*)hashes, THREAD_COUNT, &index)) {
+            pool -> earlyCheck[i] = hashesCount[index];
+            hashesCount[index]++;
+        } else {
+            pool -> earlyCheck[i] = 0;
+            hashesCount[hashesNum] = 1;
+            hashes[hashesNum++] = pool -> messages[i] -> hash;
+        }
     }
 
     pool -> activeCount = count;

@@ -76,13 +76,21 @@ int main() {
     gettimeofday(&end, NULL);
     seconds = end.tv_sec - start.tv_sec;
     useconds = end.tv_usec - start.tv_usec;
-    mtime = seconds * 1000000 + useconds;
+    mtime = (seconds * 1000000 + useconds) / OPTIM;
+
+    FILE *fp = fopen("stats.txt", "a");
+    if (fp == NULL) {
+        fprintf(stderr, "Error opening stats.txt for writing\n");
+        return 1;
+    }
+    fprintf(fp, "%lf\n", (double)(messageCount) / (mtime / 1e6));
+    fclose(fp);
     
     printf("\n----- Stats -----\n");
     printf("Elapsed time: %ld microseconds, %lf seconds\n", mtime, mtime / 1e6);
     printf("Message Matching Rate: %lf messages/second\n", (double)(messageCount) / (mtime / 1e6));
     
-    printf("\n> Process Stats (Incoming Messages, Posted Receives, Matched)\n");
+    printf("\n> Process Stats (Incoming Messages, Posted Receives, Matched, Conflicts, Slow Paths Taken)\n");
     for (int i = 0; i < processCount; i++) {
         if (processes[i].stats.totalMessages > 0 || processes[i].stats.totalReceives > 0) {
             printf("\t");

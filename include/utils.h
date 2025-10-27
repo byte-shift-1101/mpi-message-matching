@@ -19,9 +19,12 @@ static inline int min(int a, int b) {
     return (a < b) ? a : b;
 }
 
-static inline bool Contains(int element, int *arr, int length) {
+static inline bool Contains(int element, int *arr, int length, int* index) {
     for (int i = 0; i < length; i++) {
-        if (arr[i] == element) return true;
+        if (arr[i] == element) {
+            if (index) *index = i;
+            return true;
+        }
     }
     return false;
 }
